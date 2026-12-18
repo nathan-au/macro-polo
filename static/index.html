@@ -209,7 +209,7 @@ async function loadUsage() {
       m.innerHTML = '<div class="row"><span class="name"></span><span class="reset"></span></div>' +
                     '<div class="line"><div class="pct"></div><div class="bar"><i></i><b class="pace"><span></span></b></div></div>';
       m.dataset.reset = w.resets_at; m.dataset.win = key === "session" ? 5 * 3600e3 : 7 * 86400e3;
-      m.dataset.clock = key === "session" ? "1" : "";
+      m.dataset.kind = key;
       m.querySelector(".name").textContent = name;
       m.querySelector(".pct").innerHTML = pct + "<small>%</small>";
       const i = m.querySelector("i");
@@ -229,7 +229,9 @@ function tick() {
     pace.style.left = elapsed * 100 + "%";
     pace.firstChild.textContent = Math.round(elapsed * 100) + "%";
     let rs = "resets " + until(m.dataset.reset);
-    if (m.dataset.clock) rs += " (" + end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")";
+    rs += " (" + (m.dataset.kind === "session"
+      ? end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      : end.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })) + ")";
     m.querySelector(".reset").textContent = rs;
   }
 }
