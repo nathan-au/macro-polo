@@ -9,25 +9,24 @@
 <link rel="manifest" href="/manifest.json?token=__TOKEN__">
 <title>Macro Pad</title>
 <style>
-  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 4; --u: 44px; }
-  /* Portrait: 2 across the short edge, 4 down the long edge. Landscape reflows to 4 x 2 so it
-     is still 2 along the short edge and 4 along the long edge. The pad never rotates. */
-  @media (orientation: landscape) { :root { --cols: 4; --rows: 2; } }
-  /* .flip: pad rotated 180 degrees for a phone held upside down (long-press anywhere). Insets swap because the
-     rotation is applied to the body after its padding. */
-  html.flip body { transform: rotate(180deg);
-         padding: max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left))
-                  max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)); }
-  html.flip #toast { bottom: auto; top: max(30px, env(safe-area-inset-bottom)); }
+  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 3; --u: 196px;  /* --u: minimum height kept for the usage panel */
+          /* Set by layout() in the script below. The pad is always laid out as a portrait "stage" (--sw x --sh,
+             with safe-area insets --it/--ir/--ib/--il already mapped to the stage's edges) and the stage is
+             rotated by --rot to cancel the phone's rotation and apply the permanent 180 degree flip. */
+          --sw: 100vw; --sh: 100dvh; --rot: 0deg;
+          --it: env(safe-area-inset-top); --ir: env(safe-area-inset-right);
+          --ib: env(safe-area-inset-bottom); --il: env(safe-area-inset-left); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { margin: 0; color: #fff; font-family: -apple-system, system-ui, sans-serif; background: #0c0c0e;
-         height: 100dvh; touch-action: manipulation; -webkit-user-select: none; user-select: none;
-         padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
-                  max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
-         display: grid; place-content: center; grid-template-rows: var(--u) auto; row-gap: var(--gap); }
-  #grid { --w: calc(100vw - max(var(--pad), env(safe-area-inset-left)) - max(var(--pad), env(safe-area-inset-right)));
-          --h: calc(100dvh - max(var(--pad), env(safe-area-inset-top)) - max(var(--pad), env(safe-area-inset-bottom)) - var(--u) - var(--gap));
+         position: fixed; left: 50%; top: 50%; width: var(--sw); height: var(--sh);
+         transform: translate(-50%, -50%) rotate(var(--rot));
+         touch-action: manipulation; -webkit-user-select: none; user-select: none;
+         padding: max(var(--pad), var(--it)) max(var(--pad), var(--ir))
+                  max(var(--pad), var(--ib)) max(var(--pad), var(--il));
+         display: grid; place-content: center; grid-template-rows: minmax(var(--u), 1fr) auto; row-gap: var(--gap); }
+  #grid { --w: calc(var(--sw) - max(var(--pad), var(--il)) - max(var(--pad), var(--ir)));
+          --h: calc(var(--sh) - max(var(--pad), var(--it)) - max(var(--pad), var(--ib)) - var(--u) - var(--gap));
           --s: min(calc((var(--w) - (var(--cols) - 1) * var(--gap)) / var(--cols)),
                    calc((var(--h) - (var(--rows) - 1) * var(--gap)) / var(--rows)));
           display: grid; grid-template-columns: repeat(var(--cols), var(--s));
@@ -50,30 +49,65 @@
   .label { font-size: clamp(11px, calc(var(--s) * .095), 17px); font-weight: 600; letter-spacing: -.01em;
            line-height: 1.15; text-align: center; opacity: .92; max-width: 100%;
            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  #usage { display: flex; gap: 14px; align-items: center; min-width: 0; font-size: 12px; font-weight: 600;
-           color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
-  #usage .m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  #usage .row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
-  #usage .row span:last-child { opacity: .6; font-weight: 500; }
-  #usage .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
-  #usage .bar i { display: block; height: 100%; width: 0; background: #4caf50; border-radius: 3px; transition: width .4s; }
+  /* Usage panel: fills whatever height the 2x3 tile grid leaves, as one card per limit. */
+  #usage { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0;
+           font-variant-numeric: tabular-nums; }
+  #usage .m { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+              gap: 6px; padding: 0 clamp(14px, 5vw, 24px); border-radius: 22px; overflow: hidden; background: #2a2a2f;
+              box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.04),
+                          0 8px 18px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.5); }
+  #usage .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+  #usage .name { font-size: 15px; font-weight: 600; color: rgba(255,255,255,.7); }
+  #usage .reset { font-size: 13px; color: rgba(255,255,255,.5); }
+  #usage .line { display: flex; align-items: center; gap: 14px; }
+  #usage .line .bar { flex: 1; }
+  #usage .pct { flex: none; min-width: 2.3ch; font-size: clamp(32px, 9vw, 46px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+  #usage .pct small { font-size: .45em; font-weight: 600; opacity: .6; margin-left: 2px; }
+  #usage .bar { position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); }
+  /* Pace marker: where usage would be if it were spread evenly across the window. */
+  #usage .pace { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px;
+                 background: #fff; box-shadow: 0 0 0 1.5px #2a2a2f; }
+  #usage .bar i { display: block; height: 100%; width: 0; background: #4caf50; border-radius: 6px; transition: width .4s; }
   #usage .bar i.warn { background: #f2a33a; } #usage .bar i.crit { background: #e5484d; }
   #usage.stale { opacity: .4; }
-  #toast { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  #toast { position: fixed; left: 50%; bottom: max(30px, var(--ib)); transform: translateX(-50%);
            background: #4caf50; padding: 12px 20px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.err { background: #c62828; }
   #toast.show { opacity: 1; }
 </style>
 </head>
 <body>
-<script>
-// Apply the saved flip before first paint.
-try { if (localStorage.getItem("flip") === "1") document.documentElement.classList.add("flip"); } catch (e) {}
-</script>
 <div id="usage"></div>
 <div id="grid"></div>
 <div id="toast"></div>
 <script>
+// The page itself can't be orientation-locked on iOS, so cancel the phone's rotation instead: the pad is always a
+// portrait stage that is counter-rotated when the phone is turned to landscape (plus a permanent 180 degrees).
+const probe = document.createElement("div");
+probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) " +
+  "env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+document.documentElement.appendChild(probe);
+function layout() {
+  const w = innerWidth, h = innerHeight;
+  // window.orientation: 90 = phone turned counterclockwise, -90 = clockwise (iOS). Swap the signs below if the
+  // pad ever ends up upside down in landscape.
+  const ang = typeof window.orientation === "number" ? window.orientation : 0;
+  let rot = 0;
+  if (w > h) rot = ang === 90 ? -90 : (ang === -90 || ang === 270) ? 90 : 0;
+  rot += 180;  // the pad is always upside down (phone is mounted with its top edge down)
+  const k = (((rot / 90) % 4) + 4) % 4;  // quarter turns clockwise
+  const cs = getComputedStyle(probe);
+  const raw = [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft];  // viewport top, right, bottom, left
+  const st = document.documentElement.style;
+  st.setProperty("--sw", (k % 2 ? h : w) + "px");
+  st.setProperty("--sh", (k % 2 ? w : h) + "px");
+  st.setProperty("--rot", rot + "deg");
+  ["--it", "--ir", "--ib", "--il"].forEach((v, i) => st.setProperty(v, raw[(i + k) % 4]));  // stage edge i is viewport edge i+k
+}
+layout();
+addEventListener("resize", layout);
+addEventListener("orientationchange", () => { layout(); setTimeout(layout, 150); });
+
 const TOKEN = "__TOKEN__";
 const H = { "X-Token": TOKEN };
 const toast = document.getElementById("toast");
@@ -135,7 +169,7 @@ async function load() {
     const actions = await (await fetch("/api/actions", { headers: H })).json();
     const grid = document.getElementById("grid");
     grid.innerHTML = "";
-    for (let i = 0; i < 8; i++) {  // fixed 2x4 grid; unused slots stay as empty placeholders
+    for (let i = 0; i < 6; i++) {  // fixed 2x3 grid; unused slots stay as empty placeholders
       const a = actions[i];
       const b = document.createElement("button");
       if (!a) { b.className = "empty"; b.disabled = true; grid.appendChild(b); continue; }
@@ -163,43 +197,40 @@ async function loadUsage() {
     const u = await r.json();
     el.className = "";
     el.innerHTML = "";
-    for (const [key, name] of [["session", "5h"], ["week", "Week"]]) {
+    for (const [key, name] of [["session", "Usage (5h)"], ["week", "Usage (7d)"]]) {
       const w = u[key]; if (!w) continue;
       const pct = Math.round(w.percent);
       const m = document.createElement("div"); m.className = "m";
-      m.innerHTML = '<div class="row"><span></span><span></span></div><div class="bar"><i></i></div>';
-      m.querySelector("span").textContent = name + " " + pct + "%";
-      m.querySelectorAll("span")[1].textContent = "resets " + until(w.resets_at);
+      m.innerHTML = '<div class="row"><span class="name"></span><span class="reset"></span></div>' +
+                    '<div class="line"><div class="pct"></div><div class="bar"><i></i><b class="pace"></b></div></div>';
+      m.dataset.reset = w.resets_at; m.dataset.win = key === "session" ? 5 * 3600e3 : 7 * 86400e3;
+      m.dataset.clock = key === "session" ? "1" : "";
+      m.querySelector(".name").textContent = name;
+      m.querySelector(".pct").innerHTML = pct + "<small>%</small>";
       const i = m.querySelector("i");
       i.style.width = Math.min(100, w.percent) + "%";
       if (w.percent >= 90) i.className = "crit"; else if (w.percent >= 75) i.className = "warn";
       el.appendChild(m);
     }
+    tick();
   } catch (e) { el.classList.add("stale"); }
+}
+// Moves the pace markers and the reset countdowns as time passes (no refetch needed).
+function tick() {
+  for (const m of document.querySelectorAll("#usage .m")) {
+    const end = new Date(m.dataset.reset), win = +m.dataset.win;
+    const elapsed = Math.min(1, Math.max(0, 1 - (end - Date.now()) / win));
+    m.querySelector(".pace").style.left = elapsed * 100 + "%";
+    let rs = "resets " + until(m.dataset.reset);
+    if (m.dataset.clock) rs += " (" + end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")";
+    m.querySelector(".reset").textContent = rs;
+  }
 }
 loadUsage();
 setInterval(loadUsage, 60000);
+setInterval(tick, 10000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadUsage(); });
 
-// Holding anywhere (tiles included) for 1 second toggles the 180-degree flip and remembers it.
-let lp, lpFired = false, lpX = 0, lpY = 0;
-function cancelLP() { clearTimeout(lp); }
-document.addEventListener("pointerdown", (e) => {
-  lpFired = false; lpX = e.clientX; lpY = e.clientY;
-  lp = setTimeout(() => {
-    lpFired = true;
-    const on = document.documentElement.classList.toggle("flip");
-    try { localStorage.setItem("flip", on ? "1" : "0"); } catch (err) {}
-  }, 1000);
-});
-document.addEventListener("pointermove", (e) => {
-  if (Math.hypot(e.clientX - lpX, e.clientY - lpY) > 12) cancelLP();  // tolerate finger jitter
-});
-for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, cancelLP);
-// A hold that flipped the pad must not also run the tile under the finger on release.
-document.addEventListener("click", (e) => {
-  if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; }
-}, true);
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 </script>
 </body>
