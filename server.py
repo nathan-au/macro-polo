@@ -15,7 +15,7 @@ BASE = Path(__file__).parent
 ENV_FILE = BASE / ".env"
 
 app = FastAPI()
-MAX_ACTIONS = 6  # the UI is a fixed 2x3 grid
+MAX_ACTIONS = 4  # the UI is a fixed 2x2 grid
 
 
 def load_token():

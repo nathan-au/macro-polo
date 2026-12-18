@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.json?token=__TOKEN__">
 <title>Macro Pad</title>
 <style>
-  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 3; --u: 196px;  /* --u: minimum height kept for the usage panel */
+  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 2; --usage: 2;  /* tile rows, and how many tile-heights the usage cards take (one each) */
           /* Set by layout() in the script below. The pad is always laid out as a portrait "stage" (--sw x --sh,
              with safe-area insets --it/--ir/--ib/--il already mapped to the stage's edges) and the stage is
              rotated by --rot to cancel the phone's rotation and apply the permanent 180 degree flip. */
@@ -24,12 +24,15 @@
          touch-action: manipulation; -webkit-user-select: none; user-select: none;
          padding: max(var(--pad), var(--it)) max(var(--pad), var(--ir))
                   max(var(--pad), var(--ib)) max(var(--pad), var(--il));
-         display: grid; place-content: center; grid-template-rows: minmax(var(--u), 1fr) auto; row-gap: var(--gap); }
-  #grid { --w: calc(var(--sw) - max(var(--pad), var(--il)) - max(var(--pad), var(--ir)));
-          --h: calc(var(--sh) - max(var(--pad), var(--it)) - max(var(--pad), var(--ib)) - var(--u) - var(--gap));
-          --s: min(calc((var(--w) - (var(--cols) - 1) * var(--gap)) / var(--cols)),
-                   calc((var(--h) - (var(--rows) - 1) * var(--gap)) / var(--rows)));
-          display: grid; grid-template-columns: repeat(var(--cols), var(--s));
+         /* Layout is (--usage + --rows) square-ish rows of height --s: one usage card per row on top, then the tiles. */
+         --w: calc(var(--sw) - max(var(--pad), var(--il)) - max(var(--pad), var(--ir)));
+         --h: calc(var(--sh) - max(var(--pad), var(--it)) - max(var(--pad), var(--ib)));
+         --n: calc(var(--rows) + var(--usage));
+         --s: min(calc((var(--w) - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+                  calc((var(--h) - (var(--n) - 1) * var(--gap)) / var(--n)));
+         display: grid; place-content: center; row-gap: var(--gap);
+         grid-template-columns: calc(var(--cols) * var(--s) + (var(--cols) - 1) * var(--gap)); }
+  #grid { display: grid; grid-template-columns: repeat(var(--cols), var(--s));
           grid-template-rows: repeat(var(--rows), var(--s)); gap: var(--gap); }
   button { width: var(--s); height: var(--s); min-height: 0; border: 0; border-radius: calc(var(--s) * .16);
            color: #fff; font: inherit; display: flex; flex-direction: column; align-items: center;
@@ -49,25 +52,27 @@
   .label { font-size: clamp(11px, calc(var(--s) * .095), 17px); font-weight: 600; letter-spacing: -.01em;
            line-height: 1.15; text-align: center; opacity: .92; max-width: 100%;
            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  /* Usage panel: fills whatever height the 2x3 tile grid leaves, as one card per limit. */
-  #usage { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0;
+  /* Usage panel: one full-width card per limit, each as tall as a tile. */
+  #usage { display: grid; grid-auto-rows: var(--s); gap: var(--gap); min-width: 0;
            font-variant-numeric: tabular-nums; }
-  #usage .m { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center;
-              gap: 6px; padding: 0 clamp(14px, 5vw, 24px); border-radius: 22px; overflow: hidden; background: #2a2a2f;
+  #usage .m { min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+              gap: 10px; padding: 0 clamp(16px, 6vw, 28px); border-radius: calc(var(--s) * .16); overflow: hidden; background: #2a2a2f;
               box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.04),
                           0 8px 18px rgba(0,0,0,.55), 0 2px 4px rgba(0,0,0,.5); }
   #usage .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
-  #usage .name { font-size: 15px; font-weight: 600; color: rgba(255,255,255,.7); }
-  #usage .reset { font-size: 13px; color: rgba(255,255,255,.5); }
+  #usage .name { font-size: 16px; font-weight: 600; color: rgba(255,255,255,.7); }
+  #usage .reset { font-size: 14px; color: rgba(255,255,255,.5); }
   #usage .line { display: flex; align-items: center; gap: 14px; }
   #usage .line .bar { flex: 1; }
-  #usage .pct { flex: none; min-width: 2.3ch; font-size: clamp(32px, 9vw, 46px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+  #usage .pct { flex: none; min-width: 2.3ch; font-size: clamp(44px, 14vw, 72px); font-weight: 700; letter-spacing: -.02em; line-height: 1; }
   #usage .pct small { font-size: .45em; font-weight: 600; opacity: .6; margin-left: 2px; }
-  #usage .bar { position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,.1); }
+  #usage .bar { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.1); }
   /* Pace marker: where usage would be if it were spread evenly across the window. */
   #usage .pace { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px;
                  background: #fff; box-shadow: 0 0 0 1.5px #2a2a2f; }
-  #usage .bar i { display: block; height: 100%; width: 0; background: #4caf50; border-radius: 6px; transition: width .4s; }
+  #usage .pace span { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+                      font-size: 13px; font-weight: 600; line-height: 1; color: rgba(255,255,255,.75); white-space: nowrap; }
+  #usage .bar i { display: block; height: 100%; width: 0; background: #4caf50; border-radius: 7px; transition: width .4s; }
   #usage .bar i.warn { background: #f2a33a; } #usage .bar i.crit { background: #e5484d; }
   #usage.stale { opacity: .4; }
   #toast { position: fixed; left: 50%; bottom: max(30px, var(--ib)); transform: translateX(-50%);
@@ -169,7 +174,7 @@ async function load() {
     const actions = await (await fetch("/api/actions", { headers: H })).json();
     const grid = document.getElementById("grid");
     grid.innerHTML = "";
-    for (let i = 0; i < 6; i++) {  // fixed 2x3 grid; unused slots stay as empty placeholders
+    for (let i = 0; i < 4; i++) {  // fixed 2x2 grid; unused slots stay as empty placeholders
       const a = actions[i];
       const b = document.createElement("button");
       if (!a) { b.className = "empty"; b.disabled = true; grid.appendChild(b); continue; }
@@ -202,7 +207,7 @@ async function loadUsage() {
       const pct = Math.round(w.percent);
       const m = document.createElement("div"); m.className = "m";
       m.innerHTML = '<div class="row"><span class="name"></span><span class="reset"></span></div>' +
-                    '<div class="line"><div class="pct"></div><div class="bar"><i></i><b class="pace"></b></div></div>';
+                    '<div class="line"><div class="pct"></div><div class="bar"><i></i><b class="pace"><span></span></b></div></div>';
       m.dataset.reset = w.resets_at; m.dataset.win = key === "session" ? 5 * 3600e3 : 7 * 86400e3;
       m.dataset.clock = key === "session" ? "1" : "";
       m.querySelector(".name").textContent = name;
@@ -220,7 +225,9 @@ function tick() {
   for (const m of document.querySelectorAll("#usage .m")) {
     const end = new Date(m.dataset.reset), win = +m.dataset.win;
     const elapsed = Math.min(1, Math.max(0, 1 - (end - Date.now()) / win));
-    m.querySelector(".pace").style.left = elapsed * 100 + "%";
+    const pace = m.querySelector(".pace");
+    pace.style.left = elapsed * 100 + "%";
+    pace.firstChild.textContent = Math.round(elapsed * 100) + "%";
     let rs = "resets " + until(m.dataset.reset);
     if (m.dataset.clock) rs += " (" + end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ")";
     m.querySelector(".reset").textContent = rs;
