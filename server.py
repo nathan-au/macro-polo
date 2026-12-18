@@ -1,7 +1,10 @@
 import hmac
+import json
 import os
 import secrets
 import subprocess
+import time
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -82,6 +85,53 @@ def list_actions():
         }
         for a in load_actions()[:MAX_ACTIONS]
     ]
+
+
+USAGE_TTL = 60  # seconds; keeps us from hammering the usage endpoint
+_usage_cache = {"at": 0.0, "data": None}
+
+
+def fetch_usage():
+    # Plan limits come from Anthropic's (undocumented) OAuth usage endpoint, using the
+    # token Claude Code stores in the macOS keychain. Claude Code refreshes that token
+    # whenever it runs; we only read it.
+    raw = subprocess.run(
+        ["security", "find-generic-password", "-s", "Claude Code-credentials", "-w"],
+        capture_output=True, text=True, timeout=5, check=True,
+    ).stdout
+    oauth = json.loads(raw)["claudeAiOauth"]
+    if oauth.get("expiresAt", 0) / 1000 < time.time():
+        raise RuntimeError("login expired; run claude once")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/api/oauth/usage",
+        headers={
+            "Authorization": "Bearer " + oauth["accessToken"],
+            "anthropic-beta": "oauth-2025-04-20",
+            "User-Agent": "macro-polo",
+        },
+    )
+    d = json.load(urllib.request.urlopen(req, timeout=10))
+    out = {}
+    for key, name in (("five_hour", "session"), ("seven_day", "week")):
+        w = d.get(key)
+        if w:
+            out[name] = {"percent": w.get("utilization_precise", w.get("utilization")),
+                         "resets_at": w.get("resets_at")}
+    return out
+
+
+@app.get("/api/usage")
+def usage():
+    now = time.time()
+    if _usage_cache["data"] is None or now - _usage_cache["at"] > USAGE_TTL:
+        try:
+            _usage_cache["data"] = fetch_usage()
+            _usage_cache["at"] = now
+        except Exception as e:
+            if _usage_cache["data"] is None:
+                raise HTTPException(503, "usage unavailable: %s" % e)
+            # fall through and serve the stale value
+    return _usage_cache["data"]
 
 
 @app.post("/run/{action_id}")

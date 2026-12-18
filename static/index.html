@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.json?token=__TOKEN__">
 <title>Macro Pad</title>
 <style>
-  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 4; }
+  :root { color-scheme: dark; --pad: 16px; --gap: 12px; --cols: 2; --rows: 4; --u: 44px; }
   /* Portrait: 2 across the short edge, 4 down the long edge. Landscape reflows to 4 x 2 so it
      is still 2 along the short edge and 4 along the long edge. The pad never rotates. */
   @media (orientation: landscape) { :root { --cols: 4; --rows: 2; } }
@@ -25,9 +25,9 @@
          height: 100dvh; touch-action: manipulation; -webkit-user-select: none; user-select: none;
          padding: max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
                   max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
-         display: grid; place-content: center; }
+         display: grid; place-content: center; grid-template-rows: var(--u) auto; row-gap: var(--gap); }
   #grid { --w: calc(100vw - max(var(--pad), env(safe-area-inset-left)) - max(var(--pad), env(safe-area-inset-right)));
-          --h: calc(100dvh - max(var(--pad), env(safe-area-inset-top)) - max(var(--pad), env(safe-area-inset-bottom)));
+          --h: calc(100dvh - max(var(--pad), env(safe-area-inset-top)) - max(var(--pad), env(safe-area-inset-bottom)) - var(--u) - var(--gap));
           --s: min(calc((var(--w) - (var(--cols) - 1) * var(--gap)) / var(--cols)),
                    calc((var(--h) - (var(--rows) - 1) * var(--gap)) / var(--rows)));
           display: grid; grid-template-columns: repeat(var(--cols), var(--s));
@@ -50,6 +50,15 @@
   .label { font-size: clamp(11px, calc(var(--s) * .095), 17px); font-weight: 600; letter-spacing: -.01em;
            line-height: 1.15; text-align: center; opacity: .92; max-width: 100%;
            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #usage { display: flex; gap: 14px; align-items: center; min-width: 0; font-size: 12px; font-weight: 600;
+           color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+  #usage .m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  #usage .row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+  #usage .row span:last-child { opacity: .6; font-weight: 500; }
+  #usage .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #usage .bar i { display: block; height: 100%; width: 0; background: #4caf50; border-radius: 3px; transition: width .4s; }
+  #usage .bar i.warn { background: #f2a33a; } #usage .bar i.crit { background: #e5484d; }
+  #usage.stale { opacity: .4; }
   #toast { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%);
            background: #4caf50; padding: 12px 20px; border-radius: 999px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.err { background: #c62828; }
@@ -61,6 +70,7 @@
 // Apply the saved flip before first paint.
 try { if (localStorage.getItem("flip") === "1") document.documentElement.classList.add("flip"); } catch (e) {}
 </script>
+<div id="usage"></div>
 <div id="grid"></div>
 <div id="toast"></div>
 <script>
@@ -138,6 +148,38 @@ async function load() {
   } catch (e) { show("Can't reach Mac", true); }
 }
 load();
+
+// Claude plan usage: 5-hour session and weekly limits, refreshed every minute.
+function until(iso) {
+  const m = Math.max(0, Math.round((new Date(iso) - Date.now()) / 60000));
+  if (m >= 1440) return Math.floor(m / 1440) + "d " + Math.floor(m % 1440 / 60) + "h";
+  return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m";
+}
+async function loadUsage() {
+  const el = document.getElementById("usage");
+  try {
+    const r = await fetch("/api/usage", { headers: H });
+    if (!r.ok) throw new Error(r.status);
+    const u = await r.json();
+    el.className = "";
+    el.innerHTML = "";
+    for (const [key, name] of [["session", "5h"], ["week", "Week"]]) {
+      const w = u[key]; if (!w) continue;
+      const pct = Math.round(w.percent);
+      const m = document.createElement("div"); m.className = "m";
+      m.innerHTML = '<div class="row"><span></span><span></span></div><div class="bar"><i></i></div>';
+      m.querySelector("span").textContent = name + " " + pct + "%";
+      m.querySelectorAll("span")[1].textContent = "resets " + until(w.resets_at);
+      const i = m.querySelector("i");
+      i.style.width = Math.min(100, w.percent) + "%";
+      if (w.percent >= 90) i.className = "crit"; else if (w.percent >= 75) i.className = "warn";
+      el.appendChild(m);
+    }
+  } catch (e) { el.classList.add("stale"); }
+}
+loadUsage();
+setInterval(loadUsage, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadUsage(); });
 
 // Holding anywhere (tiles included) for 1 second toggles the 180-degree flip and remembers it.
 let lp, lpFired = false, lpX = 0, lpY = 0;
